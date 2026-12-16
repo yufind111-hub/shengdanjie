@@ -119,8 +119,8 @@
         <button id="trigger-firework" class="glass-btn px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-1.5 cursor-pointer">
             <span>🎆</span> <span>烟花盛典</span>
         </button>
-        <button id="toggle-theme" class="glass-btn px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-1.5 cursor-pointer">
-            <span>✨</span> <span id="theme-text">流光: 鎏金星河</span>
+        <button id="toggle-theme" class="glass-btn active px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-1.5 cursor-pointer">
+            <span>✨</span> <span id="theme-text">流光: 极光幻彩</span>
         </button>
         <button id="toggle-music" class="glass-btn px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-1.5 cursor-pointer">
             <span>🎵</span> <span id="music-text">圣夜八音盒</span>
@@ -152,15 +152,15 @@
         let isMusicPlaying = false;
         let musicLoopId = null;
         let synth = null;
-        let currentMode = 0; // 0: 鎏金星河 (视频同款), 1: 极光幻彩
+        let currentMode = 1; // 0: 鎏金星河, 1: 极光幻彩 (默认自动开启流光)
 
-        // 摄像机轨道控制变量
+        // 摄像机轨道控制变量（初始拉远镜头以呈现全景）
         let isDragging = false;
         let dragDistance = 0;
         let prevMouse = { x: 0, y: 0 };
         let userRotY = 0;
-        let userRotX = 0;
-        let userZoom = 560;
+        let userRotX = 0.06;
+        let userZoom = 740;
 
         /**
          * 初始化场景、渲染器、UnrealBloom 后期处理及所有 3D 粒子模块
@@ -172,7 +172,7 @@
             scene.fog = new THREE.FogExp2(0x03050a, 0.00055);
 
             camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 1, 3500);
-            camera.position.set(0, 85, userZoom);
+            camera.position.set(0, 105, userZoom);
             camera.lookAt(0, 15, 0);
 
             renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -958,8 +958,8 @@
             isIntroComplete = false;
             hasTriggeredFinaleBurst = false;
             userRotY = 0;
-            userRotX = 0;
-            userZoom = 560;
+            userRotX = 0.06;
+            userZoom = 740;
 
             document.getElementById('cinema-overlay').classList.remove('visible');
 
@@ -1081,7 +1081,7 @@
 
             dom.addEventListener('wheel', (e) => {
                 e.preventDefault();
-                userZoom = Math.max(280, Math.min(920, userZoom + e.deltaY * 0.35));
+                userZoom = Math.max(320, Math.min(1150, userZoom + e.deltaY * 0.35));
             }, { passive: false });
 
             window.addEventListener('resize', () => {
