@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>星光粒子生日蛋糕 - Happy Birthday</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Three.js 及后期泛光管线 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+    <!-- 引入 Tone.js 用于播放经典生日快乐八音盒旋律 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 引入花体英文与中文字体 -->
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Noto+Serif+SC:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 45%, #16110b 0%, #090705 55%, #030201 100%);
+            font-family: 'Noto Serif SC', serif;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* 横向电影感暖金暗晕带 */
+        .horizon-glow {
+            position: absolute;
+            top: 28%;
+            left: 0;
+            right: 0;
+            height: 220px;
+            background: radial-gradient(ellipse at 50% 50%, rgba(217, 160, 82, 0.14) 0%, rgba(168, 114, 48, 0.05) 45%, transparent 75%);
+            pointer-events: none;
+            z-index: 1;
+        }
+        .font-script {
+            font-family: 'Great Vibes', cursive;
+        }
+        .font-serif-en {
+            font-family: 'Cormorant Garamond', serif;
+        }
+        /* 祝福语容器：成型后优雅淡入 */
+        #wishes-panel {
+            opacity: 0;
+            transform: translateY(14px);
+            transition: opacity 1.4s ease, transform 1.4s ease;
+            pointer-events: none;
+        }
+        #wishes-panel.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .gold-title {
+            background: linear-gradient(180deg, #fffdf5 0%, #f5deb3 55%, #d4af37 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 18px rgba(245, 222, 179, 0.35));
+        }
+        /* 打字机星光闪烁光标 */
+        .star-cursor {
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #fffbeb;
+            box-shadow: 0 0 10px 3px rgba(253, 224, 71, 0.9), 0 0 20px 6px rgba(245, 158, 11, 0.5);
+            margin-left: 6px;
+            vertical-align: middle;
+            animation: cursorPulse 0.9s ease-in-out infinite alternate;
+        }
+        @keyframes cursorPulse {
+            from { transform: scale(0.8); opacity: 0.7; }
+            to { transform: scale(1.3); opacity: 1; }
+        }
+        /* 底部玻璃按钮 */
+        .glass-btn {
+            background: rgba(20, 15, 10, 0.58);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(245, 222, 179, 0.25);
+            transition: all 0.25s ease;
+        }
+        .glass-btn:hover {
+            background: rgba(245, 222, 179, 0.16);
+            border-color: rgba(253, 224, 71, 0.7);
+            box-shadow: 0 0 16px rgba(245, 222, 179, 0.28);
+        }
+    </style>
+</head>
+<body class="relative text-amber-50">
+    <!-- 背景暖金地平线氛围光 -->
+    <div class="horizon-glow"></div>
+
+    <!-- 3D 渲染画布容器 -->
+    <div id="canvas-container" class="w-full h-full absolute inset-0 z-0"></div>
+
+    <!-- 右侧（移动端居中偏下）祝福语排版层 -->
+    <div id="wishes-panel" class="absolute z-10 inset-x-6 bottom-20 md:bottom-auto md:inset-x-auto md:right-[8%] lg:right-[12%] md:top-1/2 md:-translate-y-1/2 text-center md:text-left max-w-sm">
+        <div class="font-script gold-title text-5xl sm:text-6xl md:text-7xl leading-none tracking-wide">
+            Happy
+        </div>
+        <div class="font-serif-en text-xs sm:text-sm tracking-[0.58em] text-amber-200/80 uppercase mt-1 mb-3 pl-1">
+            BIRTHDAY
+        </div>
+        <div class="font-serif-en text-xl sm:text-2xl text-amber-100/95 tracking-widest mb-1.5">
+            <span class="italic text-amber-300/80 text-lg mr-2">to</span><span id="recipient-en">Lily</span>
+        </div>
+        <div class="text-[11px] sm:text-xs tracking-[0.22em] text-amber-200/55 mb-5">
+            25 岁生日快乐 · 今天你是主角
+        </div>
+
+        <!-- 逐字打字机中文祝福 -->
+        <div class="space-y-2 text-sm sm:text-base text-amber-50/90 leading-relaxed font-light min-h-[115px]">
+            <p id="type-line-1"></p>
+            <p id="type-line-2"></p>
+            <p id="type-line-3"></p>
+            <p id="type-line-4"></p>
+        </div>
+
+        <div class="mt-6 text-right text-xs sm:text-sm text-amber-200/80 tracking-widest italic min-h-[24px]">
+            <span id="type-sign"></span>
+        </div>
+    </div>
+
+    <!-- 底部轻巧控制按钮 -->
+    <div class="absolute bottom-5 left-0 right-0 z-20 flex justify-center gap-3 px-4">
+        <button id="btn-replay" class="glass-btn px-4 py-1.5 rounded-full text-xs text-amber-100 cursor-pointer flex items-center gap-1.5">
+            <span>✨</span><span>重播星光蛋糕</span>
+        </button>
+        <button id="btn-music" class="glass-btn px-4 py-1.5 rounded-full text-xs text-amber-100 cursor-pointer flex items-center gap-1.5">
+            <span>🎵</span><span id="music-label">生日八音盒</span>
+        </button>
+        <button id="btn-edit" class="glass-btn px-4 py-1.5 rounded-full text-xs text-amber-100 cursor-pointer flex items-center gap-1.5">
+            <span>💌</span><span>自定义祝福</span>
+        </button>
+    </div>
+
+    <!-- 自定义祝福弹窗（非 alert） -->
+    <div id="edit-modal" class="hidden fixed inset-0 z-30 bg-black/70 backdrop-blur-sm items-center justify-center p-4">
+        <div class="bg-[#14100c] border border-amber-200/30 rounded-2xl p-5 w-full max-w-sm shadow-2xl space-y-3">
+            <h3 class="text-amber-100 font-semibold text-base">自定义生日祝福</h3>
+            <div>
+                <label class="text-xs text-amber-200/70 block mb-1">寿星英文名</label>
+                <input id="input-en" type="text" value="Lily" class="w-full px-3 py-1.5 rounded-lg bg-black/50 border border-amber-200/25 text-amber-50 text-sm focus:outline-none focus:border-amber-300">
+            </div>
+            <div>
+                <label class="text-xs text-amber-200/70 block mb-1">年龄数字（蜡烛显示）</label>
+                <input id="input-age" type="text" value="25" maxlength="3" class="w-full px-3 py-1.5 rounded-lg bg-black/50 border border-amber-200/25 text-amber-50 text-sm focus:outline-none focus:border-amber-300">
+            </div>
+            <div>
+                <label class="text-xs text-amber-200/70 block mb-1">中文祝福（每行一句）</label>
+                <textarea id="input-lines" rows="4" class="w-full px-3 py-1.5 rounded-lg bg-black/50 border border-amber-200/25 text-amber-50 text-sm focus:outline-none focus:border-amber-300">亲爱的 Lily
+二十五岁生日快乐！
+愿你永远被温柔以待
+每一个愿望，都闪闪发光</textarea>
+            </div>
+            <div>
+                <label class="text-xs text-amber-200/70 block mb-1">落款</label>
+                <input id="input-sign" type="text" value="—— 爱你的 Leo" class="w-full px-3 py-1.5 rounded-lg bg-black/50 border border-amber-200/25 text-amber-50 text-sm focus:outline-none focus:border-amber-300">
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button id="btn-cancel-modal" class="px-3.5 py-1.5 rounded-lg text-xs text-amber-200/70 hover:text-amber-100 cursor-pointer">取消</button>
+                <button id="btn-save-modal" class="px-4 py-1.5 rounded-lg text-xs bg-amber-300/90 text-[#14100c] font-semibold hover:bg-amber-200 cursor-pointer">生成并重播</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局 Three.js 对象
+        let scene, camera, renderer, composer;
+        let masterGroup, cakeGroup, bgStars, ambientStars, milkyWayStars, deepStarfield;
+        let cakePoints, candlePoints, flamePoints, headGlowSprite, introCoreSprite;
+        let introTrailSprites = [];
+        let introTrailHistory = [];
+        let glowTex, starTex;
+        let clock = new THREE.Clock();
+
+        // 蛋糕粒子构建数据（每个粒子拥有 revealTime 按圆周顺序依次亮起）
+        let cakeMeta = [];
+        let flameMeta = [];
+        let introBgDirs = [];
+        let ambientStarPhases = [];
+        let ambientStarBaseCol = [];
+        let deepStarPhases = [];
+        let deepStarBaseCol = [];
+        let elapsedSeq = 0;
+        let typingStarted = false;
+        let typingTimer = null;
+        let ageText = "25";
+        let wishesData = {
+            en: "Lily",
+            lines: ["亲爱的 Lily", "二十五岁生日快乐！", "愿你永远被温柔以待", "每一个愿望，都闪闪发光"],
+            sign: "—— 爱你的 Leo"
+        };
+
+        // 视角拖拽交互
+        let isDragging = false;
+        let prevMouse = { x: 0, y: 0 };
+        let rotY = 0;
+        let rotX = 0.24;
+
+        // 生日八音盒状态
+        let isMusicPlaying = false;
+        let musicTimer = null;
+        let musicSynth = null;
+
+        /**
+         * 初始化 Three.js 场景、渲染器、UnrealBloom 泛光与所有粒子模块
+         */
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x090705, 0.00055);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 3000);
+            camera.position.set(0, 85, 620);
+            camera.lookAt(0, 10, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ReinhardToneMapping;
+            renderer.toneMappingExposure = 1.15;
+            container.appendChild(renderer.domElement);
+
+            // 配置 UnrealBloom 柔光泛光管线
+            if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass) {
+                const renderScene = new THREE.RenderPass(scene, camera);
+                const bloomPass = new THREE.UnrealBloomPass(
+                    new THREE.Vector2(window.innerWidth, window.innerHeight),
+                    1.15, // 泛光强度
+                    0.55, // 泛光半径
+                    0.22  // 泛光阈值
+                );
+                composer = new THREE.EffectComposer(renderer);
+                composer.addPass(renderScene);
+                composer.addPass(bloomPass);
+            }
+
+            createTextures();
+
+            masterGroup = new THREE.Group();
+            scene.add(masterGroup);
+
+            cakeGroup = new THREE.Group();
+            masterGroup.add(cakeGroup);
+
+            // 唯一的领航星光精灵（放在 cakeGroup 内与蛋糕共享同一坐标系，亮度提高五倍）
+            introCoreSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: glowTex,
+                color: new THREE.Color(0xfff8dc).multiplyScalar(5.0),
+                transparent: true,
+                opacity: 0,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            }));
+            introCoreSprite.position.set(0, 10, 0);
+            cakeGroup.add(introCoreSprite);
+
+            // 领航光点渐变缩小拖尾（14 颗彗星尾迹精灵）
+            introTrailSprites = [];
+            introTrailHistory = [];
+            for (let i = 0; i < 14; i++) {
+                const fade = 1 - i / 14;
+                const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+                    map: glowTex,
+                    color: new THREE.Color(0xffe8a3).multiplyScalar(3.5 * fade + 0.5),
+                    transparent: true,
+                    opacity: 0,
+                    depthWrite: false,
+                    blending: THREE.AdditiveBlending
+                }));
+                sp.position.set(0, 10, 0);
+                cakeGroup.add(sp);
+                introTrailSprites.push(sp);
+            }
+
+            // 保留引用并隐藏冗余光点
+            headGlowSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: glowTex,
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            }));
+            cakeGroup.add(headGlowSprite);
+
+            buildBgStars();
+            buildAmbientStars();
+            buildDeepStarfield();
+            buildStarlightCake();
+            setupEvents();
+        }
+
+        /**
+         * 生成柔光圆点与四芒星贴图
+         */
+        function createTextures() {
+            const c1 = document.createElement('canvas');
+            c1.width = 64;
+            c1.height = 64;
+            const ctx1 = c1.getContext('2d');
+            const g1 = ctx1.createRadialGradient(32, 32, 0, 32, 32, 32);
+            g1.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            g1.addColorStop(0.28, 'rgba(255, 248, 225, 0.8)');
+            g1.addColorStop(0.65, 'rgba(245, 200, 120, 0.22)');
+            g1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx1.fillStyle = g1;
+            ctx1.fillRect(0, 0, 64, 64);
+            glowTex = new THREE.CanvasTexture(c1);
+
+            const c2 = document.createElement('canvas');
+            c2.width = 128;
+            c2.height = 128;
+            const ctx2 = c2.getContext('2d');
+            const g2 = ctx2.createRadialGradient(64, 64, 0, 64, 64, 64);
+            g2.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            g2.addColorStop(0.2, 'rgba(255, 250, 235, 0.85)');
+            g2.addColorStop(0.5, 'rgba(255, 220, 160, 0.22)');
+            g2.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx2.fillStyle = g2;
+            ctx2.fillRect(0, 0, 128, 128);
+
+            ctx2.save();
+            ctx2.translate(64, 64);
+            for (let i = 0; i < 2; i++) {
+                ctx2.rotate((i * Math.PI) / 2);
+                const beam = ctx2.createLinearGradient(-60, 0, 60, 0);
+                beam.addColorStop(0, 'rgba(255,255,255,0)');
+                beam.addColorStop(0.5, 'rgba(255,255,255,0.9)');
+                beam.addColorStop(1, 'rgba(255,255,255,0)');
+                ctx2.fillStyle = beam;
+                ctx2.beginPath();
+                ctx2.ellipse(0, 0, 60, 3.0, 0, 0, Math.PI * 2);
+                ctx2.fill();
+            }
+            ctx2.restore();
+            starTex = new THREE.CanvasTexture(c2);
+        }
+
+        /**
+         * 构建开场向中心汇聚成光点的星尘粒子（bgStars）
+         */
+        function buildBgStars() {
+            const count = 900;
+            const pos = new Float32Array(count * 3);
+            const col = new Float32Array(count * 3);
+            introBgDirs = [];
+
+            for (let i = 0; i < count; i++) {
+                const r = 180 + Math.random() * 480;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                const x = r * Math.sin(phi) * Math.cos(theta);
+                const y = r * Math.cos(phi) + 10;
+                const z = r * Math.sin(phi) * Math.sin(theta);
+
+                pos[i * 3] = x;
+                pos[i * 3 + 1] = y;
+                pos[i * 3 + 2] = z;
+                introBgDirs.push({ x, y, z });
+
+                const c = new THREE.Color(i % 2 === 0 ? 0xfef3c7 : 0xf5deb3);
+                col[i * 3] = c.r;
+                col[i * 3 + 1] = c.g;
+                col[i * 3 + 2] = c.b;
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+
+            bgStars = new THREE.Points(geo, new THREE.PointsMaterial({
+                size: 4.5,
+                map: glowTex,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.72,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            }));
+            scene.add(bgStars);
+        }
+
+        /**
+         * 构建常驻深空星空背景（5200 颗明亮繁星 + 3800 颗璀璨银河星尘带）
+         */
+        function buildAmbientStars() {
+            // 1. 远景呼吸繁星（高密度、高亮）
+            const starCount = 5200;
+            const sPos = new Float32Array(starCount * 3);
+            const sCol = new Float32Array(starCount * 3);
+            ambientStarPhases = [];
+            ambientStarBaseCol = [];
+
+            const starPalette = [0xffffff, 0xfef3c7, 0xe0f2fe, 0xfde68a, 0xfbcfe8, 0xbae6fd];
+            for (let i = 0; i < starCount; i++) {
+                const r = 460 + Math.random() * 980;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                sPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                sPos[i * 3 + 1] = r * Math.cos(phi);
+                // 避免星星生成在摄像机 (z=620) 正前方导致近大远小变成巨大光斑飘过
+                sPos[i * 3 + 2] = -Math.abs(r * Math.sin(phi) * Math.sin(theta)) - 120;
+
+                const c = new THREE.Color(starPalette[i % starPalette.length]);
+                const brightness = 1.05 + Math.random() * 0.55;
+                sCol[i * 3] = c.r * brightness;
+                sCol[i * 3 + 1] = c.g * brightness;
+                sCol[i * 3 + 2] = c.b * brightness;
+
+                ambientStarBaseCol.push(sCol[i * 3], sCol[i * 3 + 1], sCol[i * 3 + 2]);
+                ambientStarPhases.push(Math.random() * Math.PI * 2);
+            }
+
+            const sGeo = new THREE.BufferGeometry();
+            sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+            sGeo.setAttribute('color', new THREE.BufferAttribute(sCol, 3));
+
+            ambientStars = new THREE.Points(sGeo, new THREE.PointsMaterial({
+                size: 7.2,
+                map: glowTex,
+                vertexColors: true,
+                transparent: true,
+                opacity: 1.0,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            }));
+            scene.add(ambientStars);
+
+            // 2. 斜跨夜空的银河星尘带（加宽加密）
+            const mwCount = 3800;
+            const mwPos = new Float32Array(mwCount * 3);
+            const mwCol = new Float32Array(mwCount * 3);
+            for (let i = 0; i < mwCount; i++) {
+                const u = (Math.random() - 0.5) * 1800;
+                const spread = (Math.random() - 0.5) * (Math.random() - 0.5) * 340;
+                const x = u;
+                const y = u * 0.28 + spread + 40;
+                const z = -580 + (Math.random() - 0.5) * 300;
+
+                mwPos[i * 3] = x;
+                mwPos[i * 3 + 1] = y;
+                mwPos[i * 3 + 2] = z;
+
+                const c = new THREE.Color(Math.random() > 0.4 ? 0xfef3c7 : 0xbae6fd);
+                const b = 0.82 + Math.random() * 0.65;
+                mwCol[i * 3] = c.r * b;
+                mwCol[i * 3 + 1] = c.g * b;
+                mwCol[i * 3 + 2] = c.b * b;
+            }
+
+            const mwGeo = new THREE.BufferGeometry();
+            mwGeo.setAttribute('position', new THREE.BufferAttribute(mwPos, 3));
+            mwGeo.setAttribute('color', new THREE.BufferAttribute(mwCol, 3));
+
+            milkyWayStars = new THREE.Points(mwGeo, new THREE.PointsMaterial({
+                size: 6.2,
+                map: glowTex,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.98,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            }));
+            scene.add(milkyWayStars);
+        }
+
+        /**
+         * 独立添加一片璀璨的深空主星空（2200 颗大颗四芒星亮星）
+         */
+        function buildDeepStarfield() {
+            const count = 2200;
+            const pos = new Float32Array(count * 3);
+            const col = new Float32Array(count * 3);
+            deepStarPhases = [];
+            deepStarBaseCol = [];
+
+            const palette = [0xffffff, 0xe0f2fe, 0xfef3c7, 0xc7d2fe, 0xfde68a];
+            for (let i = 0; i < count; i++) {
+                // 分布在更宽广的远景穹顶上（全部置于镜头后方，防止近处大粒子掠过）
+                const r = 680 + Math.random() * 880;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                pos[i * 3 + 1] = r * Math.cos(phi);
+                pos[i * 3 + 2] = -Math.abs(r * Math.sin(phi) * Math.sin(theta)) - 220;
+
+                const c = new THREE.Color(palette[i % palette.length]);
+                const bright = 1.2 + Math.random() * 0.55;
+                col[i * 3] = c.r * bright;
+                col[i * 3 + 1] = c.g * bright;
+                col[i * 3 + 2] = c.b * bright;
+
+                deepStarBaseCol.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]);
+                deepStarPhases.push(Math.random() * Math.PI * 2);
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+
+            deepStarfield = new THREE.Points(geo, new THREE.PointsMaterial({
+                size: 11.5,
+                map: starTex,
+                vertexColors: true,
+                transparent: true,
+                opacity: 1.0,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            }));
+            scene.add(deepStarfield);
+        }
+
+        /**
+         * 使用离屏 Canvas 采样任意年龄数字（如 "25"）的 2D 粒子坐标
+         */
+        function sampleAgePoints(text) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 160;
+            canvas.height = 80;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 54px "Cormorant Garamond", serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+            const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            const pts = [];
+            const step = 3;
+            for (let y = 0; y < canvas.height; y += step) {
+                for (let x = 0; x < canvas.width; x += step) {
+                    const alpha = data[(y * canvas.width + x) * 4];
+                    if (alpha > 128) {
+                        pts.push({
+                            x: (x - canvas.width / 2) * 0.65,
+                            y: (canvas.height / 2 - y) * 0.65
+                        });
+                    }
+                }
+            }
+            return pts;
+        }
+
+        /**
+         * 构建三层星光粒子蛋糕 + 奶油波浪花边 + 草莓/玫瑰点缀 + 数字蜡烛 + 动态烛火
+         */
+        function buildStarlightCake() {
+            if (cakePoints) { cakeGroup.remove(cakePoints); cakePoints.geometry.dispose(); }
+            if (candlePoints) { cakeGroup.remove(candlePoints); candlePoints.geometry.dispose(); }
+            if (flamePoints) { cakeGroup.remove(flamePoints); flamePoints.geometry.dispose(); }
+
+            cakeMeta = [];
+            flameMeta = [];
+            const positions = [];
+            const colors = [];
+
+            const addPt = (x, y, z, colorHex, revealTime, intensity = 1.0) => {
+                positions.push(x, y, z);
+                // 整个蛋糕粒子亮度提升一倍
+                const c = new THREE.Color(colorHex).multiplyScalar(intensity * 2.0);
+                colors.push(c.r, c.g, c.b);
+                cakeMeta.push({ x, y, z, r: c.r, g: c.g, b: c.b, revealTime });
+            };
+
+            // 1. 底部星光托盘（1.8s ~ 3.0s，轮廓提亮）
+            for (let i = 0; i < 650; i++) {
+                const a = (i / 650) * Math.PI * 2;
+                const r = 122 + (Math.random() - 0.5) * 2.5;
+                addPt(Math.cos(a) * r, -58, Math.sin(a) * r, 0xfff8dc, 1.8 + (a / (Math.PI * 2)) * 1.2, 1.65);
+            }
+            for (let i = 0; i < 420; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const r = Math.sqrt(Math.random()) * 116;
+                addPt(Math.cos(a) * r, -58, Math.sin(a) * r, 0xa58962, 1.85 + (a / (Math.PI * 2)) * 1.15, 0.78);
+            }
+
+            // 2. 第一层大蛋糕（3.0s ~ 4.6s）
+            buildTier(98, -56, -4, 3.0, 1.6, 12, addPt);
+            // 3. 第二层中蛋糕（4.6s ~ 6.0s）
+            buildTier(70, -2, 42, 4.6, 1.4, 9, addPt);
+            // 4. 第三层小蛋糕（6.0s ~ 7.2s）
+            buildTier(44, 44, 76, 6.0, 1.2, 6, addPt);
+
+            const cakeGeo = new THREE.BufferGeometry();
+            cakeGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            cakeGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+            cakePoints = new THREE.Points(cakeGeo, new THREE.PointsMaterial({
+                size: 3.8,
+                map: glowTex,
+                vertexColors: true,
+                transparent: true,
+                opacity: 1.0,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            }));
+            cakeGroup.add(cakePoints);
+
+            // 5. 顶层数字蜡烛（7.1s ~ 8.0s 凝聚亮起）+ 两侧两根立体粒子蜡烛（亮度再提升2倍）
+            const agePts = sampleAgePoints(ageText);
+            const cPos = [];
+            const cCol = [];
+            agePts.forEach(p => {
+                for (let k = 0; k < 2; k++) {
+                    const z = (Math.random() - 0.5) * 4.5;
+                    cPos.push(p.x, 96 + p.y, z);
+                    cCol.push(4.8, 3.8, 2.6);
+                }
+            });
+
+            // 两侧各添加一根精致的金色粒子蜡烛（位于数字左右）
+            const sideCandleXs = [-32, 32];
+            sideCandleXs.forEach(cx => {
+                for (let i = 0; i < 110; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const r = 2.6 + (Math.random() - 0.5) * 0.7;
+                    const y = 76 + Math.random() * 34; // 从顶层蛋糕表面向上延伸
+                    cPos.push(cx + Math.cos(a) * r, y, Math.sin(a) * r);
+                    cCol.push(4.6, 3.52, 2.2);
+                }
+                // 烛芯顶环高光
+                for (let i = 0; i < 16; i++) {
+                    const a = (i / 16) * Math.PI * 2;
+                    cPos.push(cx + Math.cos(a) * 2.5, 110, Math.sin(a) * 2.5);
+                    cCol.push(5.2, 4.6, 3.4);
+                }
+            });
+            const cGeo = new THREE.BufferGeometry();
+            cGeo.setAttribute('position', new THREE.Float32BufferAttribute(cPos, 3));
+            cGeo.setAttribute('color', new THREE.Float32BufferAttribute(cCol, 3));
+            candlePoints = new THREE.Points(cGeo, new THREE.PointsMaterial({
+                size: 4.5,
+                map: glowTex,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            }));
+            cakeGroup.add(candlePoints);
+
+            // 6. 两束摇曳的暖橙/白金火焰粒子（精准置于两侧蜡烛顶端）
+            const fPos = [];
+            const fCol = [];
+            const flameCenters = [-32, 32];
+            flameCenters.forEach(fx => {
+                for (let i = 0; i < 65; i++) {
+                    fPos.push(fx, 113, 0);
+                    const c = i < 25 ? new THREE.Color(0xffffff) : new THREE.Color(0xffa940);
+                    fCol.push(c.r * 2.7, c.g * 2.5, c.b * 2.0);
+                    flameMeta.push({
+                        baseX: fx,
+                        baseY: 113,
+                        phase: Math.random() * Math.PI * 2,
+                        speed: 1.5 + Math.random() * 1.8,
+                        spread: 2.2 + Math.random() * 2.8
+                    });
+                }
+            });
+            const fGeo = new THREE.BufferGeometry();
+            fGeo.setAttribute('position', new THREE.Float32BufferAttribute(fPos, 3));
+            fGeo.setAttribute('color', new THREE.Float32BufferAttribute(fCol, 3));
+            flamePoints = new THREE.Points(fGeo, new THREE.PointsMaterial({
+                size: 5.5,
+                map: starTex,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            }));
+            cakeGroup.add(flamePoints);
+        }
+
+        /**
+         * 生成单层蛋糕的圆柱侧面、顶面波浪花边、珍珠底边及玫瑰/草莓点缀
+         */
+        function buildTier(radius, yBottom, yTop, startTime, duration, rosettes, addPt) {
+            const height = yTop - yBottom;
+
+            // 侧面立体星光网面
+            for (let i = 0; i < 1600; i++) {
+                const t = i / 1600;
+                const a = t * Math.PI * 2 * (1 + (i % 5));
+                const angleNorm = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI * 2);
+                const y = yBottom + Math.random() * height;
+                const r = radius + (Math.random() - 0.5) * 1.8;
+                addPt(Math.cos(a) * r, y, Math.sin(a) * r, 0xfde68a, startTime + angleNorm * duration, 1.08);
+            }
+
+            // 顶层与底层珍珠高光环（显著提亮蛋糕轮廓）
+            for (let i = 0; i < 380; i++) {
+                const a = (i / 380) * Math.PI * 2;
+                const norm = i / 380;
+                addPt(Math.cos(a) * radius, yBottom, Math.sin(a) * radius, 0xffffff, startTime + norm * duration, 1.75);
+                // 顶面波浪奶油花边
+                const wave = Math.sin(a * rosettes * 2) * 3.8;
+                addPt(Math.cos(a) * (radius + 0.8), yTop + wave * 0.65, Math.sin(a) * (radius + 0.8), 0xffffff, startTime + norm * duration, 1.95);
+            }
+
+            // 顶部奶油表面星点
+            for (let i = 0; i < 320; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const r = Math.sqrt(Math.random()) * (radius - 2);
+                addPt(Math.cos(a) * r, yTop, Math.sin(a) * r, 0xf5deb3, startTime + (a / (Math.PI * 2)) * duration, 0.9);
+            }
+
+            // 玫瑰粉草莓 / 奶油花簇点缀
+            for (let k = 0; k < rosettes; k++) {
+                const baseA = (k / rosettes) * Math.PI * 2;
+                const norm = k / rosettes;
+                const cx = Math.cos(baseA) * (radius - 7);
+                const cz = Math.sin(baseA) * (radius - 7);
+                for (let p = 0; p < 24; p++) {
+                    const rx = (Math.random() - 0.5) * 7.5;
+                    const ry = Math.random() * 7.5;
+                    const rz = (Math.random() - 0.5) * 7.5;
+                    const col = p < 12 ? 0xfda4af : 0xfffbeb;
+                    addPt(cx + rx, yTop + ry, cz + rz, col, startTime + norm * duration, 1.65);
+                }
+            }
+        }
+
+        /**
+         * 打字机效果：伴随星光光标逐字呈现中文祝福
+         */
+        function startTypewriter() {
+            const panel = document.getElementById('wishes-panel');
+            document.getElementById('recipient-en').textContent = wishesData.en;
+            panel.classList.add('visible');
+
+            const targets = [
+                { el: document.getElementById('type-line-1'), text: wishesData.lines[0] || '' },
+                { el: document.getElementById('type-line-2'), text: wishesData.lines[1] || '' },
+                { el: document.getElementById('type-line-3'), text: wishesData.lines[2] || '' },
+                { el: document.getElementById('type-line-4'), text: wishesData.lines[3] || '' },
+                { el: document.getElementById('type-sign'), text: wishesData.sign || '' }
+            ];
+            targets.forEach(t => { t.el.innerHTML = ''; });
+
+            let lineIdx = 0;
+            let charIdx = 0;
+            const cursorHtml = '<span class="star-cursor"></span>';
+
+            clearInterval(typingTimer);
+            typingTimer = setInterval(() => {
+                if (lineIdx >= targets.length) {
+                    clearInterval(typingTimer);
+                    return;
+                }
+                const cur = targets[lineIdx];
+                if (charIdx < cur.text.length) {
+                    charIdx++;
+                    cur.el.innerHTML = cur.text.slice(0, charIdx) + cursorHtml;
+                } else {
+                    cur.el.textContent = cur.text;
+                    lineIdx++;
+                    charIdx = 0;
+                }
+            }, 95);
+        }
+
+        /**
+         * 重播完整动画序列
+         */
+        function replay() {
+            elapsedSeq = 0;
+            typingStarted = false;
+            clearInterval(typingTimer);
+            document.getElementById('wishes-panel').classList.remove('visible');
+            ['type-line-1', 'type-line-2', 'type-line-3', 'type-line-4', 'type-sign'].forEach(id => {
+                document.getElementById(id).innerHTML = '';
+            });
+            cakeGroup.position.set(0, 0, 0);
+            candlePoints.material.opacity = 0;
+            flamePoints.material.opacity = 0;
+            introTrailHistory = [];
+            introTrailSprites.forEach(sp => { sp.material.opacity = 0; });
+        }
+
+        /**
+         * 事件绑定
+         */
+        function setupEvents() {
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // 鼠标/触控旋转蛋糕
+            const dom = renderer.domElement;
+            dom.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                prevMouse = { x: e.clientX, y: e.clientY };
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                rotY += (e.clientX - prevMouse.x) * 0.008;
+                rotX = Math.max(-0.2, Math.min(0.8, rotX + (e.clientY - prevMouse.y) * 0.005));
+                prevMouse = { x: e.clientX, y: e.clientY };
+            });
+            window.addEventListener('mouseup', () => { isDragging = false; });
+
+            dom.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    isDragging = true;
+                    prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                }
+            }, { passive: true });
+            window.addEventListener('touchmove', (e) => {
+                if (!isDragging || e.touches.length !== 1) return;
+                rotY += (e.touches[0].clientX - prevMouse.x) * 0.009;
+                rotX = Math.max(-0.2, Math.min(0.8, rotX + (e.touches[0].clientY - prevMouse.y) * 0.006));
+                prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }, { passive: true });
+            window.addEventListener('touchend', () => { isDragging = false; });
+
+            // 按钮交互
+            document.getElementById('btn-replay').addEventListener('click', replay);
+            document.getElementById('btn-music').addEventListener('click', toggleBirthdayMusic);
+            const modal = document.getElementById('edit-modal');
+            document.getElementById('btn-edit').addEventListener('click', () => {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            });
+            document.getElementById('btn-cancel-modal').addEventListener('click', () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            });
+            document.getElementById('btn-save-modal').addEventListener('click', () => {
+                wishesData.en = document.getElementById('input-en').value.trim() || 'Lily';
+                ageText = document.getElementById('input-age').value.trim() || '25';
+                wishesData.lines = document.getElementById('input-lines').value.split('\n');
+                wishesData.sign = document.getElementById('input-sign').value.trim();
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                buildStarlightCake();
+                replay();
+            });
+        }
+
+        /**
+         * 播放/暂停经典《生日快乐》八音盒旋律
+         */
+        async function toggleBirthdayMusic() {
+            const label = document.getElementById('music-label');
+            const btn = document.getElementById('btn-music');
+
+            if (isMusicPlaying) {
+                isMusicPlaying = false;
+                clearInterval(musicTimer);
+                label.textContent = '生日八音盒';
+                btn.style.borderColor = 'rgba(245, 222, 179, 0.25)';
+                return;
+            }
+
+            await Tone.start();
+            if (!musicSynth) {
+                musicSynth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'sine' },
+                    envelope: { attack: 0.015, decay: 0.45, sustain: 0.1, release: 1.6 }
+                }).toDestination();
+                musicSynth.volume.value = -8;
+            }
+
+            // 经典 Happy Birthday to You 音符序列 (C 大调)
+            const notes = [
+                'G4', 'G4', 'A4', 'G4', 'C5', 'B4', null,
+                'G4', 'G4', 'A4', 'G4', 'D5', 'C5', null,
+                'G4', 'G4', 'G5', 'E5', 'C5', 'B4', 'A4', null,
+                'F5', 'F5', 'E5', 'C5', 'D5', 'C5', null, null
+            ];
+
+            let idx = 0;
+            isMusicPlaying = true;
+            label.textContent = '八音盒播放中';
+            btn.style.borderColor = 'rgba(253, 224, 71, 0.85)';
+
+            musicTimer = setInterval(() => {
+                if (!isMusicPlaying) return;
+                const n = notes[idx % notes.length];
+                if (n) musicSynth.triggerAttackRelease(n, '4n');
+                idx++;
+            }, 390);
+        }
+
+        /**
+         * 主动画循环
+         */
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const tNow = clock.getElapsedTime();
+            elapsedSeq += dt;
+
+            // --- 阶段 1 (0.0s ~ 1.8s)：星尘向中心坍缩凝聚成光点，融入光点后不发散 ---
+            const bPos = bgStars.geometry.attributes.position.array;
+            if (elapsedSeq < 1.1) {
+                const gather = Math.pow(elapsedSeq / 1.1, 1.35);
+                const pull = gather * 0.96;
+                for (let i = 0; i < introBgDirs.length; i++) {
+                    const d = introBgDirs[i];
+                    bPos[i * 3] = d.x * (1 - pull);
+                    bPos[i * 3 + 1] = (d.y - 10) * (1 - pull) + 10;
+                    bPos[i * 3 + 2] = d.z * (1 - pull);
+                }
+                bgStars.material.opacity = 0.72;
+            } else {
+                // 汇聚完成后保持在中心并逐渐淡出融入光点，不再向外发散
+                const fadeOut = Math.max(0, 1 - (elapsedSeq - 1.1) / 0.45);
+                bgStars.material.opacity = fadeOut * 0.72;
+            }
+            bgStars.geometry.attributes.position.needsUpdate = true;
+            bgStars.rotation.y = tNow * 0.03;
+
+            if (ambientStars) {
+                ambientStars.rotation.y = tNow * 0.055;
+                ambientStars.rotation.x = Math.sin(tNow * 0.18) * 0.06;
+
+                // 繁星轻微呼吸闪烁效果（更快更亮）
+                const aCol = ambientStars.geometry.attributes.color.array;
+                for (let i = 0; i < ambientStarPhases.length; i++) {
+                    const tw = 0.72 + 0.28 * Math.sin(tNow * 3.6 + ambientStarPhases[i]);
+                    aCol[i * 3] = ambientStarBaseCol[i * 3] * tw;
+                    aCol[i * 3 + 1] = ambientStarBaseCol[i * 3 + 1] * tw;
+                    aCol[i * 3 + 2] = ambientStarBaseCol[i * 3 + 2] * tw;
+                }
+                ambientStars.geometry.attributes.color.needsUpdate = true;
+            }
+            if (milkyWayStars) {
+                milkyWayStars.rotation.z = Math.sin(tNow * 0.09) * 0.05;
+                milkyWayStars.rotation.y = -tNow * 0.028;
+            }
+            if (deepStarfield) {
+                deepStarfield.rotation.y = -tNow * 0.042;
+                const dCol = deepStarfield.geometry.attributes.color.array;
+                for (let i = 0; i < deepStarPhases.length; i++) {
+                    const tw = 0.62 + 0.38 * Math.sin(tNow * 3.2 + deepStarPhases[i]);
+                    dCol[i * 3] = deepStarBaseCol[i * 3] * tw;
+                    dCol[i * 3 + 1] = deepStarBaseCol[i * 3 + 1] * tw;
+                    dCol[i * 3 + 2] = deepStarBaseCol[i * 3 + 2] * tw;
+                }
+                deepStarfield.geometry.attributes.color.needsUpdate = true;
+            }
+
+            // --- 计算“绘制光点”的连续平滑轨迹：中心聚拢 -> 飞向托盘起点 -> 逐层画圈 ---
+            const getGuidePos = (t) => {
+                if (t < 1.4) return { x: 0, y: 10, z: 0 };
+                if (t < 1.8) {
+                    const p = (t - 1.4) / 0.4;
+                    const e = p * p * (3 - 2 * p);
+                    return { x: 122 * e, y: 10 + (-58 - 10) * e, z: 0 };
+                }
+                if (t < 3.0) {
+                    const a = ((t - 1.8) / 1.2) * Math.PI * 2;
+                    return { x: Math.cos(a) * 122, y: -58, z: Math.sin(a) * 122 };
+                }
+                if (t < 4.6) {
+                    const a = ((t - 3.0) / 1.6) * Math.PI * 2;
+                    return { x: Math.cos(a) * 98, y: -4, z: Math.sin(a) * 98 };
+                }
+                if (t < 6.0) {
+                    const a = ((t - 4.6) / 1.4) * Math.PI * 2;
+                    return { x: Math.cos(a) * 70, y: 42, z: Math.sin(a) * 70 };
+                }
+                if (t < 7.2) {
+                    const a = ((t - 6.0) / 1.2) * Math.PI * 2;
+                    return { x: Math.cos(a) * 44, y: 76, z: Math.sin(a) * 44 };
+                }
+                return { x: 0, y: 105, z: 0 };
+            };
+
+            const gp = getGuidePos(elapsedSeq);
+            if (elapsedSeq < 0.85) {
+                // 开头先不出现大光点，只展示四周粒子向中心汇聚
+                introCoreSprite.material.opacity = 0;
+                introCoreSprite.scale.set(1, 1, 1);
+                introCoreSprite.position.set(0, 10, 0);
+                introTrailHistory = [];
+                introTrailSprites.forEach(sp => { sp.material.opacity = 0; });
+            } else if (elapsedSeq < 1.4) {
+                // 粒子汇聚到位后，中心光点由暗到亮、由小到大自然凝结显现
+                const formP = (elapsedSeq - 0.85) / 0.55;
+                const easeForm = formP * formP * (3 - 2 * formP);
+                introCoreSprite.material.opacity = easeForm * 1.0;
+                const cs = 10 + easeForm * 46 + Math.sin(tNow * 6) * 4 * easeForm;
+                introCoreSprite.scale.set(cs, cs, 1);
+                introCoreSprite.position.set(0, 10, 0);
+                introTrailSprites.forEach(sp => { sp.material.opacity = 0; });
+            } else if (elapsedSeq < 7.2) {
+                const headOpacity = Math.max(0.45, 1.0 * (1 - Math.max(0, (elapsedSeq - 6.9) / 0.3)));
+                introCoreSprite.material.opacity = headOpacity;
+                introCoreSprite.scale.set(32, 32, 1);
+                // 直接锁定到当前帧精确的绘制坐标，彻底消除滞后和错位
+                introCoreSprite.position.set(gp.x, gp.y, gp.z);
+
+                // 记录轨迹历史并更新渐变缩小拖尾
+                introTrailHistory.unshift({ x: gp.x, y: gp.y, z: gp.z });
+                const maxHistory = introTrailSprites.length * 2 + 1;
+                if (introTrailHistory.length > maxHistory) {
+                    introTrailHistory.length = maxHistory;
+                }
+                for (let i = 0; i < introTrailSprites.length; i++) {
+                    const hIdx = Math.min(introTrailHistory.length - 1, (i + 1) * 2);
+                    const pt = introTrailHistory[hIdx];
+                    const sp = introTrailSprites[i];
+                    if (pt) {
+                        const frac = 1 - i / introTrailSprites.length;
+                        sp.position.set(pt.x, pt.y, pt.z);
+                        const sz = 26 * Math.pow(frac, 1.15);
+                        sp.scale.set(sz, sz, 1);
+                        sp.material.opacity = headOpacity * 0.78 * Math.pow(frac, 1.35);
+                    }
+                }
+            } else {
+                introCoreSprite.material.opacity *= 0.85;
+                introTrailSprites.forEach(sp => { sp.material.opacity *= 0.82; });
+            }
+
+            // --- 阶段 2 (1.8s ~ 7.6s)：光点走过的地方，蛋糕粒子逐层柔和显现 ---
+            // 生成期间亮度提高两倍，文字出现后（8.6s 起）平滑恢复到当前亮度
+            const brightnessFactor = elapsedSeq < 8.6
+                ? 2.0
+                : Math.max(1.0, 2.0 - (elapsedSeq - 8.6) / 1.2);
+
+            const cCol = cakePoints.geometry.attributes.color.array;
+            for (let i = 0; i < cakeMeta.length; i++) {
+                const m = cakeMeta[i];
+                const diff = elapsedSeq - m.revealTime;
+                let mult = 0;
+                if (diff > 0) {
+                    mult = Math.min(1, diff / 0.18);
+                    if (diff < 0.24) {
+                        // 光点刚经过时呈现柔和的暖白微光过渡
+                        mult = 1.0 + (1 - diff / 0.24) * 0.42;
+                    } else {
+                        mult *= 0.88 + 0.14 * Math.sin(tNow * 3.5 + i * 0.15);
+                    }
+                    mult *= brightnessFactor;
+                }
+                cCol[i * 3] = m.r * mult;
+                cCol[i * 3 + 1] = m.g * mult;
+                cCol[i * 3 + 2] = m.b * mult;
+            }
+            cakePoints.geometry.attributes.color.needsUpdate = true;
+
+            // 仅保留唯一一颗领航光点（introCoreSprite），隐藏冗余的 headGlowSprite 避免出现两个大光点
+            headGlowSprite.material.opacity = 0;
+
+            // --- 阶段 3 (7.1s 起)：数字蜡烛亮起 + 动态摇曳火焰 ---
+            if (elapsedSeq > 7.1) {
+                candlePoints.material.opacity = Math.min(1, (elapsedSeq - 7.1) / 0.8);
+                flamePoints.material.opacity = Math.min(1, (elapsedSeq - 7.4) / 0.5);
+
+                const fPos = flamePoints.geometry.attributes.position.array;
+                for (let i = 0; i < flameMeta.length; i++) {
+                    const fm = flameMeta[i];
+                    const life = ((tNow * fm.speed + fm.phase) % 1.0);
+                    fPos[i * 3] = fm.baseX + Math.sin(tNow * 6 + fm.phase) * fm.spread * life;
+                    fPos[i * 3 + 1] = fm.baseY + life * 26;
+                    fPos[i * 3 + 2] = Math.cos(tNow * 5 + fm.phase) * fm.spread * 0.6 * life;
+                }
+                flamePoints.geometry.attributes.position.needsUpdate = true;
+            }
+
+            // --- 阶段 4 (8.2s 起)：蛋糕平滑左移，右侧浮现祝福语打字机 ---
+            const isMobile = window.innerWidth < 768;
+            const targetOffsetX = (elapsedSeq > 8.2 && !isMobile) ? -125 : 0;
+            const targetOffsetY = (elapsedSeq > 8.2 && isMobile) ? 85 : 0;
+            cakeGroup.position.x += (targetOffsetX - cakeGroup.position.x) * 0.04;
+            cakeGroup.position.y += (targetOffsetY - cakeGroup.position.y) * 0.04;
+
+            if (elapsedSeq > 8.6 && !typingStarted) {
+                typingStarted = true;
+                startTypewriter();
+            }
+
+            // 蛋糕在开始生成时就同步优雅缓慢自转（光点在 cakeGroup 内，依然严丝合缝对齐）
+            if (!isDragging && elapsedSeq > 1.8) rotY += dt * 0.28;
+            cakeGroup.rotation.y = rotY;
+            cakeGroup.rotation.x = rotX;
+
+            if (composer) composer.render();
+            else renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            init();
+            animate();
+        };
+    </script>
+</body>
+</html>
